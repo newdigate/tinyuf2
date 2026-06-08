@@ -38,6 +38,15 @@ static volatile uint32_t _timer_count = 0;
 
 int main(void) {
   board_init();
+
+#if defined(QEMU_SIM)
+  /* Headless QEMU has no LED to observe; emit a marker on LPUART1 (captured in
+   * serial.log) so the Track C closed-loop harness can confirm the app ran after
+   * the bootloader jumped to it. Printed before the timer loop, so it does not
+   * depend on the timer IRQ firing. */
+  board_uart_write("APP: blinky alive\r\n", 19);
+#endif
+
   board_timer_start(1);
 
   while (1) {
@@ -50,6 +59,9 @@ int main(void) {
       } else {
         board_led_write(0xff);
         board_rgb_write(RGB_WRITING);
+#if defined(QEMU_SIM)
+        board_uart_write("APP: blink\r\n", 12);
+#endif
       }
     }
   }
