@@ -66,3 +66,28 @@ target_compile_definitions(test_uf2_write PUBLIC
   CFG_UF2_FLASH_SIZE=${CFG_UF2_FLASH_SIZE}
   )
 update_board(test_uf2_write)
+
+# --- raw .bin reassembler host test ---
+add_executable(test_bin_write
+  boards_capture.c
+  fat16_writer.c
+  test_bin_write.c
+  ${TOP}/src/ghostfat_bin.c
+  )
+target_include_directories(test_bin_write PUBLIC
+  ${TOP}/src
+  ${TOP}/src/favicon
+  .
+  boards/${BOARD}
+  )
+target_compile_definitions(test_bin_write PUBLIC
+  TINYUF2_BIN_SUPPORT=1
+  BOARD_UF2_FAMILY_ID=0x00000000
+  UF2_VERSION_BASE="${GIT_VERSION}"
+  UF2_VERSION="${GIT_VERSION} - ${GIT_SUBMODULE_VERSIONS}"
+  COMPILE_DATE=\"Mar\ 11\ 2020\"
+  COMPILE_TIME=\"17:35:07\"
+  CFG_UF2_FLASH_SIZE=${CFG_UF2_FLASH_SIZE}
+  BOARD_FLASH_SIZE=0x01000000
+  )
+update_board(test_bin_write)

@@ -14,7 +14,7 @@ bool board_flash_write(uint32_t addr, void const* data, uint32_t len) {
   if (g_write_count < CAP_MAX) {
     g_writes[g_write_count].addr = addr;
     g_writes[g_write_count].len  = len;
-    uint32_t n = len > 256 ? 256 : len;
+    uint32_t n = len > 512 ? 512 : len;
     memcpy(g_writes[g_write_count].data, data, n);
     g_write_count++;
   }
@@ -27,3 +27,8 @@ void board_flash_read(uint32_t addr, void* buffer, uint32_t len) {
 void board_flash_flush(void) {}
 void board_self_update(const uint8_t* bl, uint32_t len) { (void) bl; (void) len; }
 bool board_flash_protect_bootloader(bool p) { (void) p; return false; }
+
+// .bin reassembler signals completion via board_dfu_complete(); on hardware this
+// resets, but for host tests we just record it (and return) so the test continues.
+volatile int g_dfu_complete = 0;
+void board_dfu_complete(void) { g_dfu_complete = 1; }

@@ -4,9 +4,10 @@
 
 #include <stdint.h>
 
-// One captured board_flash_write() call. data[] is sized for the max payloadSize
-// the UF2 write-path tests exercise (256 bytes); larger writes are truncated.
-typedef struct { uint32_t addr; uint32_t len; uint8_t data[256]; } cap_write_t;
+// One captured board_flash_write() call. data[] is a full sector so both the UF2
+// write-path tests (256-byte payloads) and the .bin reassembler tests (512-byte
+// sectors) can assert on captured bytes; larger writes are truncated.
+typedef struct { uint32_t addr; uint32_t len; uint8_t data[512]; } cap_write_t;
 
 #define CAP_MAX 4096
 extern cap_write_t g_writes[CAP_MAX];
