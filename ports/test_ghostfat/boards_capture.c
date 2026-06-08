@@ -1,0 +1,28 @@
+// Capturing board_* mocks for the UF2 write-path test.
+// Records every board_flash_write() into a global log the test can assert on.
+#include "boards.h"
+
+#define CAP_MAX 4096
+typedef struct { uint32_t addr; uint32_t len; uint8_t data[256]; } cap_write_t;
+cap_write_t g_writes[CAP_MAX];
+uint32_t    g_write_count = 0;
+
+uint32_t board_flash_size(void) { return CFG_UF2_FLASH_SIZE; }
+
+bool board_flash_write(uint32_t addr, void const* data, uint32_t len) {
+  if (g_write_count < CAP_MAX) {
+    g_writes[g_write_count].addr = addr;
+    g_writes[g_write_count].len  = len;
+    uint32_t n = len > 256 ? 256 : len;
+    memcpy(g_writes[g_write_count].data, data, n);
+    g_write_count++;
+  }
+  return true;
+}
+
+void board_flash_read(uint32_t addr, void* buffer, uint32_t len) {
+  (void) addr; memset(buffer, 0xFF, len);
+}
+void board_flash_flush(void) {}
+void board_self_update(const uint8_t* bl, uint32_t len) { (void) bl; (void) len; }
+bool board_flash_protect_bootloader(bool p) { (void) p; return false; }

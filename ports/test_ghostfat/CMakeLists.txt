@@ -44,3 +44,25 @@ add_custom_target(mk-knowngood
   COMMAND gzip --force --best ${CMAKE_BINARY_DIR}/knowngood.img.gz
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/knowngood.img.gz.gz ${CMAKE_CURRENT_LIST_DIR}/boards/${BOARD}/knowngood.img.gz.gz
   )
+
+# --- UF2 write-path host test ---
+add_executable(test_uf2_write
+  boards_capture.c
+  test_uf2_write.c
+  ${TOP}/src/ghostfat.c
+  )
+target_include_directories(test_uf2_write PUBLIC
+  ${TOP}/src
+  ${TOP}/src/favicon
+  .
+  boards/${BOARD}
+  )
+target_compile_definitions(test_uf2_write PUBLIC
+  BOARD_UF2_FAMILY_ID=0x00000000
+  UF2_VERSION_BASE="${GIT_VERSION}"
+  UF2_VERSION="${GIT_VERSION} - ${GIT_SUBMODULE_VERSIONS}"
+  COMPILE_DATE=\"Mar\ 11\ 2020\"
+  COMPILE_TIME=\"17:35:07\"
+  CFG_UF2_FLASH_SIZE=${CFG_UF2_FLASH_SIZE}
+  )
+update_board(test_uf2_write)
