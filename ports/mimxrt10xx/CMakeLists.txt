@@ -14,19 +14,26 @@ add_executable(tinyuf2
   romapi_flash.c
   ${TOP}/lib/tinyusb/src/portable/chipidea/ci_hs/dcd_ci_hs.c
   )
+# Track C closed-loop: -DQEMU_XIP=1 links the bootloader XIP-resident in the
+# FlexSPI NOR window (so the modelled boot ROM can dispatch to it at reset),
+# instead of the OCRAM RAM layout used for plain QEMU bring-up.
+set(TUF2_CHIP_LD "${MCU_VARIANT}_ram.ld")
+if (QEMU_XIP)
+  set(TUF2_CHIP_LD "${MCU_VARIANT}_xip.ld")
+endif ()
 target_link_options(tinyuf2 PUBLIC
-  "LINKER:--script=${CMAKE_CURRENT_LIST_DIR}/linker/${MCU_VARIANT}_ram.ld"
+  "LINKER:--script=${CMAKE_CURRENT_LIST_DIR}/linker/${TUF2_CHIP_LD}"
   "LINKER:--script=${CMAKE_CURRENT_LIST_DIR}/linker/boot.ld"
   "LINKER:--script=${CMAKE_CURRENT_LIST_DIR}/linker/common.ld"
   )
 
-# QEMU bring-up: when -DQEMU_SIM=1 is passed at configure time, compile sim-only
-# shims that bypass hardware-only spin-waits (USB PHY PLL lock) and replace the
-# BootROM FlexSPI flash backend with RAM-backed writes into the 0x30000000
-# window. Real-hardware builds (default, QEMU_SIM unset) are unaffected.
-if (QEMU_SIM)
+# QEMU bring-up: when -DQEMU_SIM=1 (or -DQEMU_XIP=1) is passed at configure time,
+# compile sim-only shims that bypass hardware-only spin-waits (USB PHY PLL lock)
+# and replace the BootROM FlexSPI flash backend with RAM-backed writes into the
+# 0x30000000 window. Real-hardware builds (defaults unset) are unaffected.
+if (QEMU_SIM OR QEMU_XIP)
   target_compile_definitions(tinyuf2 PRIVATE QEMU_SIM=1)
-  message(STATUS "QEMU_SIM=1: building TinyUF2 with QEMU bring-up shims")
+  message(STATUS "QEMU_SIM shims enabled (QEMU_SIM/QEMU_XIP)")
 endif ()
 
 family_configure_tinyuf2(tinyuf2 OPT_MCU_MIMXRT1XXX)
