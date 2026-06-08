@@ -67,5 +67,15 @@ int main(void) {
     }
     printf("PASS: out-of-order/duplicate UF2 blocks land at correct addresses\n");
   }
+  // --- a block carrying a FOREIGN family ID must not be flashed ---
+  {
+    WriteState st3; memset(&st3, 0, sizeof(st3));
+    g_write_count = 0;
+    UF2_Block b; make_block(&b, 0);
+    b.familyID = BOARD_UF2_FAMILY_ID ^ 0xDEADBEEFu; // wrong family (always != ours)
+    uf2_write_block(0, (uint8_t*)&b, &st3);
+    assert(g_write_count == 0); // rejected: nothing written to flash
+    printf("PASS: foreign-family UF2 block is rejected (no flash write)\n");
+  }
   return 0;
 }
