@@ -28,6 +28,9 @@
 // Size of on-board external flash
 #define BOARD_FLASH_SIZE (16 * 1024 * 1024)  // EVK FlexSPI NOR = 16 MiB (matches QEMU model)
 
+// 4 KiB clusters: keeps the on-device .bin FAT mirror small (~16 KiB) - see ghostfat_bin.c
+#define CFG_UF2_SECTORS_PER_CLUSTER (8)
+
 //--------------------------------------------------------------------+
 // LED
 //--------------------------------------------------------------------+
