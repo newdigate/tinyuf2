@@ -1,16 +1,21 @@
 /* ivt must be 4K aligned */
 _ivt_origin = (_fcfb_origin & ~0xfff) + 0x1000;
-PROVIDE(_ivt_length = 0x1000);
+/* Plain assignment (not PROVIDE): these symbols are used as MEMORY region
+ * LENGTHs below. GNU ld 2.35 evaluates MEMORY lengths before PROVIDE symbols
+ * are resolved, so a PROVIDE'd value reads as undefined there and yields
+ * "invalid length for memory region". Plain assignment makes them available
+ * to MEMORY and is byte-identical for the C externs that read them. */
+_ivt_length = 0x1000;
 
 _fcfb_length = _ivt_origin - _fcfb_origin;
 
 /* interrupts */
 _interrupts_origin = _ivt_origin + _ivt_length;
-PROVIDE(_interrupts_length = 0x0400);
+_interrupts_length = 0x0400;
 
 /* text: should fit 64KB ocram with 32K bootrom  */
 _text_origin = _interrupts_origin + _interrupts_length;
-PROVIDE(_text_length = 32K);
+_text_length = 32K;
 
 /* The image starts at the first flash address so our full boot length includes
    the ivt offset -> text. 0xC000 is CircuitPython app*/

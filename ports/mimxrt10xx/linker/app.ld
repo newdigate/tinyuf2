@@ -1,15 +1,17 @@
 /* ivt must be 4K aligned */
 _ivt_origin = (_fcfb_origin & ~0xfff) + 0x1000;
-PROVIDE(_ivt_length = 0x1000);
+/* Plain assignment (not PROVIDE): used as MEMORY LENGTHs below; ld 2.35
+ * evaluates MEMORY lengths before PROVIDE symbols resolve. See boot.ld. */
+_ivt_length = 0x1000;
 
 _fcfb_length = _ivt_origin - _fcfb_origin;
 
 /* interrupt */
 _interrupts_origin = _flash_base + 0xC000;
-PROVIDE(_interrupts_length = 0x0400);
+_interrupts_length = 0x0400;
 
 _text_origin = _interrupts_origin + _interrupts_length;
-PROVIDE(_text_length = 64K);
+_text_length = 64K;
 
 /* Specify the memory areas */
 MEMORY

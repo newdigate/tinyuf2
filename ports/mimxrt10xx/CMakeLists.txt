@@ -20,6 +20,15 @@ target_link_options(tinyuf2 PUBLIC
   "LINKER:--script=${CMAKE_CURRENT_LIST_DIR}/linker/common.ld"
   )
 
+# QEMU bring-up: when -DQEMU_SIM=1 is passed at configure time, compile sim-only
+# shims that bypass hardware-only spin-waits (USB PHY PLL lock) and replace the
+# BootROM FlexSPI flash backend with RAM-backed writes into the 0x30000000
+# window. Real-hardware builds (default, QEMU_SIM unset) are unaffected.
+if (QEMU_SIM)
+  target_compile_definitions(tinyuf2 PRIVATE QEMU_SIM=1)
+  message(STATUS "QEMU_SIM=1: building TinyUF2 with QEMU bring-up shims")
+endif ()
+
 family_configure_tinyuf2(tinyuf2 OPT_MCU_MIMXRT1XXX)
 
 family_flash_sdp(tinyuf2)

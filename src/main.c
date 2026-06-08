@@ -90,6 +90,12 @@ int main(void) {
 
   tud_init(BOARD_TUD_RHPORT);
 
+#if QEMU_SIM
+  // Bring-up marker: proves tud_init()/dcd_init() returned (did not hang in the
+  // ChipIdea controller-reset poll) and we are about to enter the idle main loop.
+  TUF2_LOG1("QEMU_SIM: tud_init() returned, entering main loop\r\n");
+#endif
+
   indicator_set(STATE_USB_UNPLUGGED);
 
 #if TINYUF2_DISPLAY
@@ -100,6 +106,17 @@ int main(void) {
 #if CFG_TUSB_OS == OPT_OS_NONE || CFG_TUSB_OS == OPT_OS_PICO
   while (1) {
     tud_task();
+#if QEMU_SIM
+    // Heartbeat: confirms the device stack is alive and polling. On this QEMU
+    // model the USB OTG is host-mode (EHCI) only, so no device bus-reset/setup
+    // events ever arrive and tud_task() simply idles -- the expected end state.
+    {
+      static uint32_t _qemu_hb = 0;
+      if ((_qemu_hb++ & 0xFFFFF) == 0) {
+        TUF2_LOG1("QEMU_SIM: main loop alive (tud_task idle, awaiting USB device events)\r\n");
+      }
+    }
+#endif
   }
 #endif
 }

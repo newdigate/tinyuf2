@@ -135,13 +135,20 @@ static void write_tinyuf2_to_flash(void) {
 void board_flash_init(void) {
 #if defined(MIMXRT1176_cm7_SERIES)
   // MIMXRT1176 requires ROM_API_Init to be called before using ROM API functions
+  // QEMU_SIM: the BootROM (and its FlexSPI ROM-API function table) is not mapped
+  // in the model, so these calls would fetch a garbage/unmapped function pointer
+  // and fault. Skip them; flash ops are RAM-backed under sim (see flush below).
+  #if !QEMU_SIM
   ROM_API_Init();
+  #endif
   flash_cfg = flash_nor_config_copy;
 #else
   flash_cfg = flash_nor_config;
 #endif
 
+#if !QEMU_SIM
   ROM_FLEXSPI_NorFlash_Init(FLEXSPI_INSTANCE, &flash_cfg);
+#endif
 
   // TinyUF2 will copy its image to flash if one of conditions meets:
   // - Boot Mode is '01' i.e Serial Download Mode (BootRom)
@@ -184,7 +191,18 @@ void board_flash_flush(void) {
   // Skip if data is the same
   if (memcmp(_flash_cache, (void *)_flash_page_addr, SECTOR_SIZE) != 0) {
     const uint32_t sector_addr = (_flash_page_addr - FLASH_BASE);
+    (void) sector_addr;
 
+#if QEMU_SIM
+    // RAM-backed flash: the 0x30000000 FlexSPI XIP window is plain RAM in the
+    // QEMU model, so erase+program is just a copy of the sector cache to its
+    // run-time address. This is what lets the UF2 write-path (GhostFAT ->
+    // board_flash_write -> flush) actually land bytes in flash under sim.
+    memcpy((void *)_flash_page_addr, _flash_cache, SECTOR_SIZE);
+    SCB_InvalidateDCache_by_Addr((uint32_t *)_flash_page_addr, SECTOR_SIZE);
+    status = kStatus_Success;
+    (void) status;
+#else
     __disable_irq();
     status = ROM_FLEXSPI_NorFlash_Erase(FLEXSPI_INSTANCE, &flash_cfg, sector_addr, SECTOR_SIZE);
     __enable_irq();
@@ -213,6 +231,7 @@ void board_flash_flush(void) {
 
     // Use absolute address for cache invalidation, not the offset
     SCB_InvalidateDCache_by_Addr((uint32_t *)_flash_page_addr, SECTOR_SIZE);
+#endif
   }
 
   _flash_page_addr = FLASH_CACHE_INVALID_ADDR;
@@ -240,9 +259,14 @@ bool board_flash_write(uint32_t addr, const void *src, uint32_t len) {
 void board_flash_erase_app(void) {
   TUF2_LOG1("Erase whole chip\r\n");
 
+#if QEMU_SIM
+  // RAM-backed flash: "erase" the bootloader window by filling with 0xFF.
+  memset((void *)FLASH_BASE, 0xFF, BOARD_BOOT_LENGTH);
+#else
   // Perform chip erase first
   ROM_FLEXSPI_NorFlash_Init(FLEXSPI_INSTANCE, &flash_cfg);
   ROM_FLEXSPI_NorFlash_EraseAll(FLEXSPI_INSTANCE, &flash_cfg);
+#endif
 
   // Re-write bootloader to flash after chip erase (only when running from RAM)
   TUF2_LOG1("Erase app firmware: ");

@@ -85,6 +85,12 @@ void board_usb_init(void) {
 
 #if BOARD_TUD_RHPORT == 0
   // Clock
+  // QEMU_SIM: CLOCK_EnableUsbhs0PhyPllClock() ends with a spin-wait on the USB
+  // PHY PLL lock bit (USBPHY1->PLL_SIC bit31, offset 0xA0). QEMU's imx.usbphy
+  // model does not implement PLL_SIC, so the lock bit never sets and the wait
+  // hangs forever. The PHY PLL only matters for real USB signalling; skip the
+  // clock-enable calls under sim. (See QEMU report: USBPHY 0xA0 unmodelled.)
+  #if !QEMU_SIM
   #if defined(MIMXRT1176_cm7_SERIES)
   // RT1176 USB PHY PLL expects reference clock frequency (24MHz from OSC24M)
   // PLL multiplies by 20 to get 480MHz: 24MHz * 20 = 480MHz
@@ -93,6 +99,7 @@ void board_usb_init(void) {
   CLOCK_EnableUsbhs0PhyPllClock(kCLOCK_Usbphy480M, 480000000U);
   #endif
   CLOCK_EnableUsbhs0Clock(kCLOCK_Usb480M, 480000000U);
+  #endif
 
   #ifdef USBPHY1
   usb_phy = USBPHY1;
