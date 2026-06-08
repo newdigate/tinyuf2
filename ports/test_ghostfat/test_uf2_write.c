@@ -1,11 +1,8 @@
 // Host test: feed synthetic UF2 blocks to uf2_write_block() and assert the
 // flash backend receives the right (addr, payload) for each block.
 #include "boards.h"
+#include "boards_capture.h"
 #include <assert.h>
-
-extern uint32_t g_write_count;
-typedef struct { uint32_t addr; uint32_t len; uint8_t data[256]; } cap_write_t;
-extern cap_write_t g_writes[];
 
 #ifndef BOARD_UF2_FAMILY_ID
 #define BOARD_UF2_FAMILY_ID 0x00000000
@@ -36,7 +33,9 @@ int main(void) {
 
   for (uint32_t i = 0; i < N_BLOCKS; i++) {
     UF2_Block b; make_block(&b, i);
-    uf2_write_block(b.blockNo, (uint8_t*)&b, &st);
+    // block_no is the MSC LBA in production and is ignored by uf2_write_block();
+    // the UF2 header's own blockNo is what matters.
+    uf2_write_block(0, (uint8_t*)&b, &st);
   }
 
   assert(g_write_count == N_BLOCKS);
