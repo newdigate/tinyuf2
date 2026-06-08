@@ -46,5 +46,26 @@ int main(void) {
       assert(g_writes[i].data[k] == (uint8_t)(i * 17 + k));
   }
   printf("PASS: in-order UF2 write places %d blocks at correct addresses\n", N_BLOCKS);
+
+  // --- out-of-order + duplicate delivery must land identically ---
+  {
+    WriteState st2; memset(&st2, 0, sizeof(st2));
+    g_write_count = 0;
+    uint32_t order[6] = {3, 1, 1, 0, 2, 2}; // shuffled, with duplicates
+    for (uint32_t j = 0; j < 6; j++) {
+      UF2_Block b; make_block(&b, order[j]);
+      uf2_write_block(0, (uint8_t*)&b, &st2); // block_no ignored; UF2 header carries blockNo
+    }
+    // Every delivered block writes to its own target address (idempotent);
+    // the final contents at each address must match the in-order expectation.
+    for (uint32_t j = 0; j < 6; j++) {
+      uint32_t i = order[j];
+      assert(g_writes[j].addr == APP_BASE + i * PAYLOAD);
+      assert(g_writes[j].len  == PAYLOAD);
+      for (uint32_t k = 0; k < PAYLOAD; k++)
+        assert(g_writes[j].data[k] == (uint8_t)(i * 17 + k));
+    }
+    printf("PASS: out-of-order/duplicate UF2 blocks land at correct addresses\n");
+  }
   return 0;
 }
