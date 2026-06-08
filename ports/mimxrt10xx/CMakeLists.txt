@@ -31,6 +31,9 @@ endif ()
 
 family_configure_tinyuf2(tinyuf2 OPT_MCU_MIMXRT1XXX)
 
+# Enable on-device raw-.bin drag-and-drop (FAT16 reassembler, ghostfat_bin.c).
+target_compile_definitions(tinyuf2 PUBLIC TINYUF2_BIN_SUPPORT=1)
+
 family_flash_sdp(tinyuf2)
 family_flash_jlink(tinyuf2 hex)
 

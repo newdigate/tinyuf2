@@ -32,6 +32,10 @@
 #include "board_api.h"
 #include "uf2.h"
 
+#if TINYUF2_BIN_SUPPORT
+#include "ghostfat_bin.h"
+#endif
+
 //--------------------------------------------------------------------+
 //
 //--------------------------------------------------------------------+
@@ -484,7 +488,13 @@ int uf2_write_block (uint32_t block_no, uint8_t *data, WriteState *state) {
   (void) block_no;
   UF2_Block *bl = (void*) data;
 
-  if ( !is_uf2_block(bl) ) return -1;
+  if ( !is_uf2_block(bl) ) {
+#if TINYUF2_BIN_SUPPORT
+    return bin_write_block(block_no, data);   // route non-UF2 writes to the .bin reassembler
+#else
+    return -1;
+#endif
+  }
 
   if (bl->familyID == BOARD_UF2_FAMILY_ID) {
     // generic family ID

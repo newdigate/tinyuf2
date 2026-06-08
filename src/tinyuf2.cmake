@@ -7,6 +7,7 @@
 function (add_tinyuf2_src TARGET)
   target_sources(${TARGET} PUBLIC
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ghostfat.c
+    ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ghostfat_bin.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/images.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/main.c
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/msc.c
