@@ -37,6 +37,16 @@ static uint32_t _write_ms;
 
 static WriteState _wr_state = {0};
 
+// Reset-on-eject: instead of rebooting the moment a UF2 completes, stay in DFU so
+// several files can be copied (each overwrites). Reboot into the newest only when
+// the host ejects the drive.
+static volatile bool _firmware_written = false;   // a full UF2 has been flashed
+static volatile bool _eject_requested  = false;   // host sent START STOP UNIT eject
+
+bool msc_dfu_complete_pending(void) {
+  return _eject_requested && _firmware_written;
+}
+
 //--------------------------------------------------------------------+
 // tinyusb callbacks
 //--------------------------------------------------------------------+
@@ -174,11 +184,14 @@ void tud_msc_write10_complete_cb(uint8_t lun) {
 
       TUF2_LOG1("Writing finished\r\n");
       indicator_set(STATE_WRITING_FINISHED);
-      board_dfu_complete();
 
-      // board_dfu_complete() should not return
-      // getting here is an indicator of error
-      while (1) {}
+      // Reset-on-eject: do NOT reboot here. Mark a valid firmware as present and
+      // re-arm the write state so another file can be copied (each overwrites).
+      // The reboot happens on eject (see tud_msc_start_stop_cb + main loop).
+      board_flash_flush();
+      _firmware_written = true;
+      memset(&_wr_state, 0, sizeof(_wr_state));
+      first_write = true;
     }
   }
 }
@@ -199,12 +212,11 @@ bool tud_msc_start_stop_cb(uint8_t lun, uint8_t power_condition, bool start, boo
   (void) lun;
   (void) power_condition;
 
-  if (load_eject) {
-    if (start) {
-      // load disk storage
-    } else {
-      // unload disk storage
-    }
+  if (load_eject && !start) {
+    // Drive ejected/unmounted by the host. Request a deferred reboot so the CSW
+    // for this command is delivered first; the main loop then calls
+    // board_dfu_complete() (only if a firmware was actually written).
+    _eject_requested = true;
   }
 
   return true;

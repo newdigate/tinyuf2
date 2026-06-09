@@ -106,6 +106,14 @@ int main(void) {
 #if CFG_TUSB_OS == OPT_OS_NONE || CFG_TUSB_OS == OPT_OS_PICO
   while (1) {
     tud_task();
+
+    // Reset-on-eject: reboot into the (newest) firmware once the host has
+    // ejected the drive after a completed UF2 write. Deferred to here so the
+    // eject command's CSW is sent before we reset.
+    if (msc_dfu_complete_pending()) {
+      TUF2_LOG1("Ejected -> booting application\r\n");
+      board_dfu_complete();
+    }
 #if QEMU_SIM
     // Heartbeat: confirms the device stack is alive and polling. On this QEMU
     // model the USB OTG is host-mode (EHCI) only, so no device bus-reset/setup

@@ -106,4 +106,8 @@ void uf2_init(void);
 void uf2_read_block(uint32_t block_no, uint8_t *data);
 int  uf2_write_block(uint32_t block_no, uint8_t *data, WriteState *state);
 
+// True once the host has ejected the drive after at least one completed UF2
+// write -- the main loop then calls board_dfu_complete() to reboot into the app.
+bool msc_dfu_complete_pending(void);
+
 #endif
