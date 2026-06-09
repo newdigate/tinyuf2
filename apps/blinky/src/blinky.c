@@ -24,6 +24,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 #include "board_api.h"
 
@@ -36,32 +37,47 @@ uint8_t const RGB_WRITING[] = { 0xcc, 0x66, 0x00 };
 uint8_t const RGB_OFF[] = { 0x00, 0x00, 0x00 };
 static volatile uint32_t _timer_count = 0;
 
+// Emit a line on the serial debug UART (LPUART) -- so on hardware or in QEMU you
+// can see the app start and keep blinking. `len` <= 0 is ignored.
+static void serial_log(const char *msg, int len) {
+  if (len > 0) {
+    board_uart_write(msg, len);
+  }
+}
+
 int main(void) {
   board_init();
 
-#if defined(QEMU_SIM)
-  /* Headless QEMU has no LED to observe; emit a marker on LPUART1 (captured in
-   * serial.log) so the Track C closed-loop harness can confirm the app ran after
-   * the bootloader jumped to it. Printed before the timer loop, so it does not
-   * depend on the timer IRQ firing. */
-  board_uart_write("APP: blinky alive\r\n", 19);
-#endif
+  // Announce on startup (before the timer loop, so it does not depend on the
+  // timer IRQ). The closed-loop harness greps for this exact line to confirm the
+  // app booted after the bootloader jumped to it.
+  serial_log("APP: blinky alive\r\n", 19);
 
   board_timer_start(1);
+
+  bool led_on = false;
+  uint32_t blinks = 0;
 
   while (1) {
     if ((_timer_count & 0xfful) == 0) {
       uint32_t count = _timer_count >> 8;
-      // Toggle 2 times then pause 1
-      if (count & 0x1ul || count & 0x4ul) {
-        board_led_write(0x000);
-        board_rgb_write(RGB_OFF);
-      } else {
-        board_led_write(0xff);
-        board_rgb_write(RGB_WRITING);
-#if defined(QEMU_SIM)
-        board_uart_write("APP: blink\r\n", 12);
-#endif
+      // Original pattern: toggle twice, then pause.
+      bool want_on = !((count & 0x1ul) || (count & 0x4ul));
+
+      // Act + log only on an actual state change (edge), so the fast spin loop
+      // emits one serial line per real toggle instead of a burst.
+      if (want_on != led_on) {
+        led_on = want_on;
+        board_led_write(led_on ? 0xff : 0x000);
+        board_rgb_write(led_on ? RGB_WRITING : RGB_OFF);
+
+        if (led_on) {
+          blinks++;
+        }
+        char msg[40];
+        int n = snprintf(msg, sizeof(msg), "APP: blink #%lu %s\r\n",
+                         (unsigned long)blinks, led_on ? "ON" : "OFF");
+        serial_log(msg, n < (int)sizeof(msg) ? n : (int)sizeof(msg) - 1);
       }
     }
   }
